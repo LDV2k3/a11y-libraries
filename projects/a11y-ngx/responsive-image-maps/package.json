@@ -1,7 +1,7 @@
 {
     "name": "@a11y-ngx/responsive-image-maps",
-    "version": "1.1.2",
-    "description": "A responsive image map directive that updates the areas' coordinates according to the image size",
+    "version": "2.0.0",
+    "description": "Angular directive that make HTML image maps responsive by automatically updating area coordinates on image resize.",
     "keywords": [
         "responsive",
         "image",
@@ -17,7 +17,7 @@
         "accessibility",
         "angular"
     ],
-    "homepage": "https://github.com/LDV2k3/a11y-libraries/tree/master/projects/a11y-ngx/responsive-image-maps#readme",
+    "homepage": "https://a11y-ngx.dev/responsive-image-maps",
     "bugs": {
         "url": "https://github.com/LDV2k3/a11y-libraries/issues",
         "email": "lucho.development@gmail.com"
@@ -29,11 +29,10 @@
         "url": "https://github.com/LDV2k3/"
     },
     "peerDependencies": {
-        "@angular/common": ">=12.2.0 <21.0.0",
-        "@angular/core": ">=12.2.0 <21.0.0"
+        "@angular/common": ">=14.2.0 <23.0.0",
+        "@angular/core": ">=14.2.0 <23.0.0"
     },
     "dependencies": {
-        "tslib": "^1.10.0",
-        "@a11y-ngx/window-resize": ">=1.0.5"
+        "tslib": "^2.3.0"
     }
 }

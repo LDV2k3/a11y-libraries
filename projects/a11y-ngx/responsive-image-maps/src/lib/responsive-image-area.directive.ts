@@ -1,28 +1,51 @@
-import { Directive, ElementRef, AfterViewInit, Optional, Input, HostBinding } from '@angular/core';
-import { filter, takeWhile } from 'rxjs/operators';
+import {
+    Directive,
+    ElementRef,
+    Input,
+    Output,
+    inject,
+    OnInit,
+    OnDestroy,
+    ChangeDetectorRef,
+    EventEmitter,
+} from '@angular/core';
 
-import { ResponsiveImageMapDirective } from './responsive-image-map.directive';
+import { ResponsiveImageMapsService } from './responsive-image-map.service';
 
-import { AreaSize, MapSize } from './responsive-image-map.type';
+import { ERROR_AREA_WITHOUT_COORDS } from './responsive-image-area.errors';
+import type { AreaSize, MapSize } from './responsive-image-map.type';
 
 @Directive({
+    // eslint-disable-next-line @angular-eslint/directive-selector
     selector: 'area[shape][coords]',
     exportAs: 'responsiveImageArea',
+    host: {
+        '[attr.coords]': 'coords',
+    },
 })
-export class ResponsiveImageAreaDirective implements AfterViewInit {
+export class ResponsiveImageAreaDirective implements OnInit, OnDestroy {
     @Input() shape!: 'rect' | 'circle' | 'poly';
     @Input()
     get coords(): string {
-        return this.newCoords ?? this.originalCoords.join(',');
+        return (this.newCoords ?? this.originalCoords)?.join(',') ?? '';
     }
     set coords(coords: string) {
+        if (!coords?.trim().length) return;
+
         this.originalCoords = coords
             .replace(/[^0-9,]/g, '')
             .split(',')
             .map((coord) => parseInt(coord, 10));
     }
+    @Input() alt!: string;
 
-    @HostBinding('attr.coords') protected newCoords!: string;
+    @Output() readonly areaChanged: EventEmitter<AreaSize> = new EventEmitter<AreaSize>();
+
+    get numericCoords(): number[] {
+        return this.newCoords ?? this.originalCoords;
+    }
+
+    private newCoords: number[] | undefined = undefined;
 
     private originalCoords!: number[];
 
@@ -43,28 +66,33 @@ export class ResponsiveImageAreaDirective implements AfterViewInit {
         return this.hostElement.nativeElement;
     }
 
-    /** @description The `<area>` size and position. */
+    /** @description The `<area>` size and position, relative to the image. */
     readonly areaSize: AreaSize = { width: 0, height: 0, left: 0, top: 0 };
 
-    constructor(
-        private hostElement: ElementRef<HTMLAreaElement>,
-        @Optional() private mapDirective: ResponsiveImageMapDirective
-    ) {}
+    private unregisterArea?: () => void;
 
-    ngAfterViewInit(): void {
-        this.mapDirective?.loaded
-            .pipe(
-                takeWhile((loaded: boolean) => !loaded, true),
-                filter((loaded: boolean) => loaded)
-            )
-            .subscribe(() => this.updateCoords());
+    private readonly hostElement: ElementRef<HTMLAreaElement> = inject(ElementRef);
+    private readonly cdr: ChangeDetectorRef = inject(ChangeDetectorRef);
+    private readonly service: ResponsiveImageMapsService = inject(ResponsiveImageMapsService);
+
+    ngOnInit(): void {
+        this.unregisterArea = this.service?.registerArea({
+            updateCoords: () => this.updateCoords(),
+            resetCoords: () => this.resetCoords(),
+        });
     }
 
-    /** @description Tho get the `<area>` DOMRect info. */
-    getBoundingClientRect(): DOMRect {
-        this.mapDirective.update();
+    ngOnDestroy(): void {
+        this.unregisterArea?.();
+    }
 
-        const imageSize: MapSize = this.mapDirective.imageSize;
+    /** @description Gets the `<area>` DOMRect info, relative to the viewport. */
+    getBoundingClientRect(): DOMRect {
+        if (!this.service.isBrowser) return new DOMRect();
+
+        this.service.update();
+
+        const imageSize: MapSize = this.service.imageSize;
 
         const left: number = this.areaSize.left + imageSize.left;
         const top: number = this.areaSize.top + imageSize.top;
@@ -74,18 +102,14 @@ export class ResponsiveImageAreaDirective implements AfterViewInit {
         return new DOMRect(left, top, width, height);
     }
 
-    /** @description Tho update the `<area>` coordinates based on the current image size. */
-    updateCoords(): void {
+    /** @description Updates the `<area>` coordinates based on the current image size. */
+    private updateCoords(): void {
         if (!this.originalCoords) {
-            const errorMsg: string = `
-                A11y Responsive Image Map:
-                Unable to get the coordinates for the <area> element in the map "#${this.mapDirective.name}".
-            `;
-            console.warn(errorMsg.replace(/ {2,}/g, ''));
+            console.warn(ERROR_AREA_WITHOUT_COORDS(this.service.mapName));
             return;
         }
 
-        const { width, height } = this.mapDirective.scaleFactor;
+        const { width, height } = this.service.scaleFactor;
         const newCoords: number[] = this.originalCoords.map((coord: number, idx: number) =>
             Math.round(coord * (idx % 2 === 0 ? width : height))
         );
@@ -108,10 +132,11 @@ export class ResponsiveImageAreaDirective implements AfterViewInit {
             const coordY2: number = newCoords[3]; // (ending) top
 
             if (this.isRect) {
-                this.areaSize.width = coordX2 - coordX1;
-                this.areaSize.height = coordY2 - coordY1;
-                this.areaSize.left = coordX1;
-                this.areaSize.top = coordY1;
+                // It'll cover both scenarios (where the coords start top-left or bottom-right)
+                this.areaSize.width = Math.abs(coordX2 - coordX1);
+                this.areaSize.height = Math.abs(coordY2 - coordY1);
+                this.areaSize.left = Math.min(coordX1, coordX2);
+                this.areaSize.top = Math.min(coordY1, coordY2);
             } else if (this.isCircle) {
                 this.areaSize.width = coordX2 * 2;
                 this.areaSize.height = coordX2 * 2;
@@ -120,6 +145,15 @@ export class ResponsiveImageAreaDirective implements AfterViewInit {
             }
         }
 
-        this.newCoords = newCoords.join(',');
+        this.areaChanged.emit(this.areaSize);
+
+        this.newCoords = newCoords;
+        this.cdr.markForCheck();
+    }
+
+    /** @description Resets the `<area>` coordinates. */
+    private resetCoords(): void {
+        this.newCoords = undefined;
+        this.cdr.markForCheck();
     }
 }

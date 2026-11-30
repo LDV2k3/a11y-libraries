@@ -2,47 +2,48 @@ import {
     Directive,
     Input,
     Output,
-    ContentChildren,
     ElementRef,
     EventEmitter,
-    Inject,
+    ContentChildren,
     QueryList,
     AfterViewInit,
     OnDestroy,
+    inject,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { BehaviorSubject, Subject } from 'rxjs';
-import { debounceTime, takeUntil } from 'rxjs/operators';
+import { Subject } from 'rxjs';
 
-import { WindowResizeService } from '@a11y-ngx/window-resize';
-
+import { ResponsiveImageMapsService } from './responsive-image-map.service';
 import { ResponsiveImageAreaDirective } from './responsive-image-area.directive';
 
-import { ImageSize, MapSize } from './responsive-image-map.type';
+import { ERROR_MORE_THAN_ONE_IMAGE_TAG, ERROR_NO_IMAGE } from './responsive-image-area.errors';
+import type { ImageSize, MapSize } from './responsive-image-map.type';
 
 @Directive({
+    // eslint-disable-next-line @angular-eslint/directive-selector
     selector: 'map[name]',
     exportAs: 'responsiveImageMap',
+    providers: [ResponsiveImageMapsService],
 })
 export class ResponsiveImageMapDirective implements AfterViewInit, OnDestroy {
-    @Input() name!: string;
+    @Input()
+    get name(): string {
+        return this.service.mapName;
+    }
+    set name(name: string) {
+        this.service.mapName = name;
+    }
 
     @Output() sizeChanged: EventEmitter<MapSize> = new EventEmitter<MapSize>();
 
+    /** @description The areas directives inside the map. */
     @ContentChildren(ResponsiveImageAreaDirective) areas!: QueryList<ResponsiveImageAreaDirective>;
 
-    /** @description To know when the image has been loaded. */
-    readonly loaded: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
-
-    /** @description The image size and position. */
-    readonly imageSize: MapSize = { left: 0, top: 0, width: 0, height: 0, fullWidth: 0, fullHeight: 0 };
-
     private readonly destroy$: Subject<void> = new Subject<void>();
-    private imageMainElement!: HTMLImageElement;
 
     /** @description The `<img>` element. */
     get imageElement(): HTMLImageElement {
-        return this.imageMainElement;
+        return this.service.imageElement;
     }
 
     /** @description The `<map>` element */
@@ -52,92 +53,92 @@ export class ResponsiveImageMapDirective implements AfterViewInit, OnDestroy {
 
     /** @description The scale factor of the image. */
     get scaleFactor(): ImageSize {
-        return {
-            width: this.imageSize.width / this.imageSize.fullWidth,
-            height: this.imageSize.height / this.imageSize.fullHeight,
-        };
+        return this.service.scaleFactor;
     }
 
-    /** @description If the image is loaded. */
-    private get isLoaded(): boolean {
-        return this.loaded.value;
+    /** @description The image size and position. */
+    get imageSize(): MapSize {
+        return this.service.imageSize;
     }
 
-    constructor(
-        private hostElement: ElementRef<HTMLMapElement>,
-        private resizeService: WindowResizeService,
-        @Inject(DOCUMENT) private document: Document | undefined
-    ) {}
+    private resizeObserver: ResizeObserver | undefined;
+
+    private readonly hostElement: ElementRef<HTMLMapElement> = inject(ElementRef);
+    private readonly service: ResponsiveImageMapsService = inject(ResponsiveImageMapsService);
+    private readonly document: Document = inject(DOCUMENT);
 
     ngAfterViewInit(): void {
+        if (!this.service.areas.size || !this.service.isBrowser) return;
+
         this.initMap();
     }
 
     ngOnDestroy(): void {
+        if (!this.service.isBrowser) return;
+
+        this.resizeObserver?.disconnect();
+
+        this.service.imageElement?.removeEventListener('load', this.onImageLoad);
+        this.service.imageElement?.removeEventListener('error', this.onImageError);
+
         this.destroy$.next();
         this.destroy$.complete();
     }
 
-    private initMap(): void {
-        if (!this.areas.length || !this.document) return;
+    /** @description Update the image size and its `<area>` coordinates on demand. */
+    update(): void {
+        if (!this.service.areas.size || !this.service.isBrowser) return;
 
+        if (!this.service.imageElement) this.initMap();
+        else this.service.update();
+    }
+
+    private initMap(): void {
         const useMap: string = `[usemap="#${this.name}"]`;
-        const imageElements: HTMLImageElement[] = Array.from(this.document.querySelectorAll(useMap));
+        const imageElements: HTMLImageElement[] = Array.from(this.document.querySelectorAll(`img${useMap}`));
 
         if (imageElements.length !== 1) {
-            let errorMsg: string;
+            if (!imageElements.length) console.warn(ERROR_NO_IMAGE(useMap));
+            else console.warn(ERROR_MORE_THAN_ONE_IMAGE_TAG(useMap));
 
-            if (!imageElements.length) {
-                errorMsg = `There's no <img> tag with ${useMap}.`;
-            } else {
-                errorMsg = `There's more than one <img> tag with ${useMap}.`;
-            }
-
-            errorMsg = `
-                A11y Responsive Image Map:
-                ${errorMsg}
-            `;
-            console.warn(errorMsg.replace(/ {2,}/g, ''));
             return;
         }
 
-        this.imageMainElement = imageElements[0];
+        this.service.imageElement = imageElements[0];
 
-        this.imageElement.addEventListener(
-            'load',
-            () => {
-                this.updateSize();
-                this.sizeChanged.emit(this.imageSize);
-                this.loaded.next(true);
-            },
-            { once: true }
-        );
+        this.service.imageElement.addEventListener('load', this.onImageLoad);
+        this.service.imageElement.addEventListener('error', this.onImageError);
 
-        this.resizeService.event.pipe(debounceTime(100), takeUntil(this.destroy$)).subscribe(() => {
-            const oldSize: string = `${this.imageSize.width}x${this.imageSize.height}`;
-            this.update();
-            const newSize: string = `${this.imageSize.width}x${this.imageSize.height}`;
-
-            if (oldSize !== newSize) this.sizeChanged.emit(this.imageSize);
-        });
+        this.observeImage();
     }
 
-    private updateSize(): void {
-        const imageRect: DOMRect = this.imageElement.getBoundingClientRect();
+    private observeImage(): void {
+        if (typeof ResizeObserver === 'undefined') return;
 
-        this.imageSize.top = imageRect.top;
-        this.imageSize.left = imageRect.left;
-        this.imageSize.width = imageRect.width;
-        this.imageSize.height = imageRect.height;
-        this.imageSize.fullWidth = this.imageElement.naturalWidth;
-        this.imageSize.fullHeight = this.imageElement.naturalHeight;
+        if (!this.resizeObserver)
+            this.resizeObserver = new ResizeObserver(() => {
+                if (!this.service.imageLoaded) return;
+
+                const { width: savedWidth, height: savedHeight } = this.service.imageSize;
+                const { clientWidth: currentWidth, clientHeight: currentHeight } = this.service.imageElement;
+                const sameSize: boolean = savedWidth === currentWidth && savedHeight === currentHeight;
+                if (sameSize) return;
+
+                this.service.update();
+                this.sizeChanged.emit(this.service.imageSize);
+            });
+
+        this.resizeObserver.observe(this.service.imageElement);
     }
 
-    /** @description To update the image size and its `<area>` coordinates on demand. */
-    update(): void {
-        if (!this.isLoaded) return;
+    private onImageLoad = (() => {
+        if (!this.service.imageLoaded) return;
+        this.observeImage();
+    }).bind(this);
 
-        this.updateSize();
-        this.areas.forEach((area: ResponsiveImageAreaDirective) => area.updateCoords());
-    }
+    private onImageError = (() => {
+        this.service.reset();
+        this.resizeObserver?.disconnect();
+        this.resizeObserver = undefined;
+    }).bind(this);
 }

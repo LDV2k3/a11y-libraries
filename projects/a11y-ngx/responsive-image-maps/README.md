@@ -4,9 +4,17 @@ A responsive image map Angular directive that updates the areas' coordinates acc
 
 It will manage all shapes (`rect`, `circle` and `poly`).
 
-![Angular support from version 12 up to version 20](https://img.shields.io/badge/Angular-v12_to_v20-darkgreen?logo=angular)
+## Documentation & Live Examples
 
-This library was generated with [Angular CLI](https://github.com/angular/angular-cli) version 12.2.0 to ensure compatibility with a wide range of Angular versions. It has been tested up to v20.
+> Explore the API references, interactive configurations, and live examples on the official [Responsive Image Maps Showroom page](https://a11y-ngx.dev/responsive-image-maps).
+
+![Angular support from version 14 up to version 22](https://img.shields.io/badge/Angular-v14_to_v22-darkgreen?logo=angular)
+
+This library was generated with [Angular CLI](https://github.com/angular/angular-cli) version 14.2.0 to ensure compatibility with a wide range of Angular versions. It has been tested up to v22.
+
+## Changelog
+
+See the complete [changelog](https://github.com/LDV2k3/a11y-libraries/blob/master/projects/a11y-ngx/responsive-image-maps/CHANGELOG.md) for details on updates and breaking changes.
 
 ## Index
 
@@ -18,13 +26,12 @@ This library was generated with [Angular CLI](https://github.com/angular/angular
   - [The Area Directive](#the-area-directive)
     - [The Area public Properties, Getters and Methods](#area-directive-public-properties-getters-and-methods)
     - [The AreaSize Type](#the-areasize-type)
-- [Working Example](#working-example)
 
 ## Installation
 
 1. Install npm package:
 
-    `npm install @a11y-ngx/responsive-image-maps --save`
+    `npm install @a11y-ngx/responsive-image-maps`
 
 2. Import `A11yResponsiveImageMapsModule` into your module or standalone component:
 
@@ -48,15 +55,9 @@ Add an image with a map in your template.
 ### The Map Directive
 
 - The Map directive will pick any `<map>` tag with `[name]` attribute in it and search for the `<img>` with `[usemap]` matching that name.
-- When the image has been loaded for the first time, it will:
-  - Update `loaded` with `true`.
-  - Emit `sizeChanged`.
+- When the image has been loaded for the first time and on every resize, it will emit `sizeChanged`.
 - When the main `<img>` resizes, all `<area>` elements will update their coordinates based on the new image size.
 - The directive can be accessed using a template variable through the exported name of `responsiveImageMap`.
-- The directive will auto update sizes when the page resizes (using [Window Resize Service](https://www.npmjs.com/package/@a11y-ngx/window-resize)).
-- If the image changes its size:
-  - Through window resize, `(sizeChanged)` output will emit the new `MapSize`.
-  - Pogrammatically, the sizes (image and areas) can be manually updated using the `update()` method from the exported directive.
 - The HTML `<map>` element can be reached through the `nativeElement` property.
 - The HTML `<img>` element can be reached through the `imageElement` property.
 
@@ -64,7 +65,6 @@ Add an image with a map in your template.
 
 | Property | Type | Returns | Description |
 | :------- | :--- | :------ | :---------- |
-| `loaded` | `BehaviorSubject` | `boolean` | Will return `true` when the image has been loaded |
 | `sizeChanged` | `EventEmitter` | [`MapSize`](#the-mapsize-type) | Will emit the new image's size & position when page resize and it changes the width and height values |
 | `areas` | `QueryList` | `ResponsiveImageAreaDirective` | To access all `<area>` children directives |
 | `scaleFactor` | `get` | `{ width: number, height: number }` | The scale factor from the image's original full size and the resized size |
@@ -97,10 +97,13 @@ Add an image with a map in your template.
 
 | Property | Type | Returns | Description |
 | :------- | :--- | :------ | :---------- |
+| `shape` | `'rect'`, `'circle'` or `'poly'` | | The area's current `shape`. |
+| `coords` | `get`/`set` | `string` | The area's current `coords`. |
+| `numericCoords` | `get` | `number[]` | The area's current `coords` as an array of numbers. |
+| `areaChanged` | `EventEmitter` | [`AreaSize`](#the-areasize-type) | Will emit the new AreaSize when the `coords` are updated |
 | `areaSize` | [`AreaSize`](#the-areasize-type) | `object` | To access all the values (size & position) from the area (relative to the image) |
 | `nativeElement` | `get` | `HTMLAreaElement` | To access the HTML `<area>` element |
 | `getBoundingClientRect()` | `method` | `DOMRect` | To get the calculated position of the `<area>` element (relative to the viewport) |
-| `updateCoords()` | `method` | `void` | Will update the `[coords]` attribute based on the image size. _(**NOTE:** there's no need to trigger this manually, the map directive will update when needed)_ |
 
 #### The AreaSize Type
 
@@ -110,44 +113,3 @@ Add an image with a map in your template.
 | `left` | `number` | The area's (relative to image) left value |
 | `width` | `number` | The area's width value |
 | `height` | `number` | The area's height value |
-
-## Working Example
-
-TypeScript
-
-```typescript
-import { ResponsiveImageMapDirective, MapSize, AreaSize } from '@a11y-ngx/responsive-image-maps';
-
-@Component({ ... })
-export class MyComponent {
-    @ViewChild('imageMap') imageMap: ResponsiveImageMapDirective;
-
-    updateOtherElements(newSize: MapSize): void {
-        const width = newSize.width;
-        const height = newSize.height;
-        ...
-
-        this.imageMap.areas.forEach(area => {
-            const areaElement = area.nativeElement;
-            const areaSize: AreaSize = area.areaSize;
-            ...
-        });
-    }
-
-    updateMapSizes(): void {
-        this.imageMap.update();
-    }
-}
-```
-
-HTML
-
-```html
-<img src="https://www.w3schools.com/html/workplace.jpg" alt="Workplace" usemap="#workmap">
-
-<map name="workmap" #imageMap="responsiveImageMap" (sizeChanged)="updateOtherElements($event)">
-    <area shape="rect" coords="34,44,270,350" alt="Computer" href="...">
-    <area shape="rect" coords="290,172,333,250" alt="Phone" href="...">
-    <area shape="circle" coords="337,300,44" alt="Coffee" href="...">
-</map>
-```
