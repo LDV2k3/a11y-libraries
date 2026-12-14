@@ -13,7 +13,7 @@ export const THEME_STYLES: string = `
 --a11y-text-color-secondary: light-dark(var(--a11y-text-color-secondary-light), var(--a11y-text-color-secondary-dark));
 
 --a11y-border-color-light: #656565;
---a11y-border-color-dark: #666;
+--a11y-border-color-dark: #707070;
 --a11y-border-color: light-dark(var(--a11y-border-color-light), var(--a11y-border-color-dark));
 
 --a11y-shadow: 5px 5px 10px -5px;

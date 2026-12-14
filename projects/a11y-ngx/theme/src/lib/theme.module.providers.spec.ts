@@ -27,27 +27,27 @@ describe('provideA11yTheme', () => {
         TestBed.configureTestingModule({ providers: [provideA11yTheme('light')] });
 
         const service = TestBed.inject(ThemeRootService);
-        expect(service.theme).toEqual('light');
+        expect(service.theme$.value).toEqual('light');
     });
 
     it(`should NOT save the given value when using the "provideA11yTheme()" with "auto"`, () => {
         TestBed.configureTestingModule({ imports: [A11yThemeModule.rootConfig('auto')] });
 
         const service = TestBed.inject(ThemeRootService);
-        expect(service.theme).toBeUndefined();
+        expect(service.theme$.value).toBeUndefined();
     });
 
     it(`should save the given value correctly when using the module's "rootConfig()" method`, () => {
         TestBed.configureTestingModule({ imports: [A11yThemeModule.rootConfig('dark')] });
 
         const service = TestBed.inject(ThemeRootService);
-        expect(service.theme).toEqual('dark');
+        expect(service.theme$.value).toEqual('dark');
     });
 
     it(`should NOT save the given value when using the module's "rootConfig()" method with "auto"`, () => {
         TestBed.configureTestingModule({ imports: [A11yThemeModule.rootConfig('auto')] });
 
         const service = TestBed.inject(ThemeRootService);
-        expect(service.theme).toBeUndefined();
+        expect(service.theme$.value).toBeUndefined();
     });
 });

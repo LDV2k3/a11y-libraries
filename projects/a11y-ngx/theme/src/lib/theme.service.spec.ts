@@ -6,6 +6,8 @@ import { ThemeService } from './theme.service';
 
 import { ERROR_SERVICE_PROVIDED_MORE_THAN_ONCE } from './theme.errors';
 
+import type { Theme } from './theme.type.private';
+
 describe('ThemeService', () => {
     let service: ThemeService;
 
@@ -93,6 +95,40 @@ describe('ThemeService', () => {
             service.theme = undefined;
             expect(service.theme).toBeUndefined();
             expect(localStorage.getItem('a11yTheme')).toBeNull();
+        });
+    });
+
+    describe('Check the "theme$" behavior subject', () => {
+        it('should emit initial theme and update subscribers on change', () => {
+            const emittedValues: Theme[] = [];
+            const subscription = service.theme$.subscribe((theme) => emittedValues.push(theme));
+
+            service.theme = 'dark';
+            service.theme = 'auto';
+            service.theme = 'light';
+            service.theme = undefined;
+            service.theme = 'dark';
+
+            expect(emittedValues).toEqual([undefined, 'dark', undefined, 'light', undefined, 'dark']);
+
+            subscription.unsubscribe();
+        });
+
+        it('should NOT emit duplicate values', () => {
+            const emittedValues: Theme[] = [];
+            const subscription = service.theme$.subscribe((theme) => emittedValues.push(theme));
+
+            service.theme = 'auto';
+            service.theme = 'dark';
+            service.theme = 'auto';
+            service.theme = undefined;
+            service.theme = 'light';
+            service.theme = 'light';
+            service.theme = 'dark';
+
+            expect(emittedValues).toEqual([undefined, 'dark', undefined, 'light', 'dark']);
+
+            subscription.unsubscribe();
         });
     });
 });

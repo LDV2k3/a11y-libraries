@@ -59,7 +59,7 @@ describe('ThemeRootService', () => {
         expect(styleTag).toBeTruthy();
 
         const service = TestBed.inject(ThemeRootService);
-        expect(service.theme).toBeUndefined();
+        expect(service.theme$.value).toBeUndefined();
     });
 
     it('should create the <style> tag when using the module', () => {
@@ -70,6 +70,6 @@ describe('ThemeRootService', () => {
         expect(styleTag).toBeTruthy();
 
         const service = TestBed.inject(ThemeRootService);
-        expect(service.theme).toBeUndefined();
+        expect(service.theme$.value).toBeUndefined();
     });
 });

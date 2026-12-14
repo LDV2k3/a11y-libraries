@@ -132,7 +132,7 @@ When the lib is initialized, it injects the following CSS variables globally. Ot
 | `--a11y-bg-color` | `rgb(255 255 255 / 98%)` | `rgb(31 31 31 / 98%)` |
 | `--a11y-text-color` | `#222` | `#f0f0f0` |
 | `--a11y-text-color-secondary` | `#5f5f5f` | `#bcbcbc` |
-| `--a11y-border-color` | `#656565` | `#666` |
+| `--a11y-border-color` | `#656565` | `#707070` |
 | `--a11y-shadow-color` | `#444` | `#444` |
 | `--a11y-focus-visible-shadow` | `0 0 0 2px #fff, 0 0 0 4px #444` | `0 0 0 2px #fff, 0 0 0 4px #666` |
 | `--a11y-focus-visible-outline` | `#7d7d7d` | `#828282` |
@@ -155,9 +155,12 @@ When the lib is initialized, it injects the following CSS variables globally. Ot
 
 ## Service
 
-Use the `ThemeService` within your custom components or libraries to retrieve the specific theme preference explicitly chosen by the user.
+Use the `ThemeService` within your custom components or libraries to get, update or subscribe to the user's theme preference.
 
-> 💡 **NOTE:** If the user did not provide a configuration (meaning the app is falling back to the system's default), the getter will return `undefined`.
+- `theme` (get/set): Returns/updated the current theme.
+- `theme$` (`BehaviorSubject`): Emits whenever the theme changes.
+
+> 💡 **NOTE:** If no configuration or theme was explicitly set (meaning the app is falling back to the system's default), `theme` and `theme$` will return/emit `undefined`.
 
 **Your Component:**
 
@@ -168,7 +171,7 @@ import { ThemeService } from '@a11y-ngx/theme';
 @Component({
     // ...
     host: {
-        '[class.a11y-theme]': 'true',
+        class: 'a11y-theme',
         '[attr.theme]': 'themeService.theme ?? null',
     },
 })

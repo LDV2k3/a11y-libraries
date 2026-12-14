@@ -2,6 +2,16 @@
 
 # Changelog
 
+## v2.1.0 - 2026-12-14
+
+### 🚀 Added
+
+- Added `theme$` `BehaviorSubject` to emit whenever the theme changes.
+
+### 🐛 Fixed
+
+- Fixed the `--a11y-border-color-dark` token.
+
 ## v2.0.0 - 2026-11-13
 
 ### 🚀 Added

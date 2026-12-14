@@ -1,17 +1,16 @@
 import { PLATFORM_ID, Injectable, inject, OnDestroy } from '@angular/core';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { BehaviorSubject } from 'rxjs';
 
 import { THEME_STYLES } from './theme.styles';
+
+import type { Theme, ThemeNull } from './theme.type.private';
 
 @Injectable({ providedIn: 'root' })
 export class ThemeRootService implements OnDestroy {
     private rootConfigAlreadyProvided: boolean = false;
 
-    private globalTheme: 'light' | 'dark' | undefined = undefined;
-
-    get theme(): 'light' | 'dark' | undefined {
-        return this.globalTheme;
-    }
+    readonly theme$: BehaviorSubject<Theme> = new BehaviorSubject<Theme>(undefined);
 
     /**
      * @description
@@ -39,7 +38,7 @@ export class ThemeRootService implements OnDestroy {
      * @description
      * Initializes the Theme.
      */
-    initRootConfig(theme: 'light' | 'dark' | null): void {
+    initRootConfig(theme: ThemeNull): void {
         this.rootConfigAlreadyProvided = true;
         this.saveTheme(theme);
     }
@@ -48,21 +47,25 @@ export class ThemeRootService implements OnDestroy {
      * @description
      * Establishes the Theme (given => storage => auto).
      */
-    saveTheme(newTheme?: 'light' | 'dark' | null): void {
+    saveTheme(newTheme?: ThemeNull): void {
         const theme =
             newTheme === null
                 ? 'auto'
                 : ((newTheme ?? localStorage.getItem('a11yTheme') ?? 'auto') as 'light' | 'dark' | 'auto');
 
         if (theme !== 'auto') {
-            this.globalTheme = theme;
+            if (this.theme$.value === theme) return;
+
+            this.theme$.next(theme);
             try {
                 localStorage.setItem('a11yTheme', theme);
             } catch {
                 /* blocked storage (private mode, policies, etc) */
             }
         } else {
-            this.globalTheme = undefined;
+            if (this.theme$.value === undefined) return;
+
+            this.theme$.next(undefined);
             try {
                 localStorage.removeItem('a11yTheme');
             } catch {
