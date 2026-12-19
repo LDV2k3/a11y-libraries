@@ -1,6 +1,6 @@
 {
     "name": "@a11y-ngx/menu",
-    "version": "2.0.0",
+    "version": "2.0.1",
     "description": "An accessible Menu library for Angular with full keyboard navigation, correct ARIA semantics, screen-reader support and ready-to-use base styles.",
     "keywords": [
         "menu",

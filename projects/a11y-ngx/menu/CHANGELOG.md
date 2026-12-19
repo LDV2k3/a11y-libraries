@@ -2,6 +2,12 @@
 
 # Changelog
 
+## v2.0.1 - 2026-12-18
+
+### 🐛 Fixed
+
+- Fixed a race condition where menu state was emitted before updating `currentItemID`.
+
 ## v2.0.0 - 2026-11-16
 
 ### 🚀 Added

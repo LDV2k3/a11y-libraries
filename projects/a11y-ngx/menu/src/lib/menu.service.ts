@@ -430,9 +430,6 @@ export class MenuService {
     updateMenuState(navigationState: KeyboardNavigationEvent<MenuItem>): void {
         clearTimeout(this.updateMenusTimeout);
 
-        this.menuNavigationState = navigationState;
-        this.navigationState$.next(navigationState);
-
         const { pathTo: currentPath, indexTo: currentIndex } = navigationState;
 
         const pathID: number[] = [...currentPath];
@@ -445,6 +442,9 @@ export class MenuService {
         if (pathID.length) this.menuCurrentItemID = this.getItemId(pathID);
         // ... or null, otherwise
         else this.menuCurrentItemID = null;
+
+        this.menuNavigationState = navigationState;
+        this.navigationState$.next(navigationState);
 
         if (this.menuNavFromKeyboard) return;
 
